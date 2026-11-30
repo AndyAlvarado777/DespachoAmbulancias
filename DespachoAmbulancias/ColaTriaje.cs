@@ -23,6 +23,12 @@ namespace DespachoAmbulancias.DataStructures
             return _elementos[0];
         }
 
+        // Alias por compatibilidad si se invoca VerMinimo().
+        public Emergencia VerMinimo()
+        {
+            return Minimo();
+        }
+
         // Inserta una emergencia y reorganiza el heap hacia arriba.
         public void Insertar(Emergencia emergencia)
         {
