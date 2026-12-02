@@ -75,6 +75,51 @@ public class GrafoVial
         AgregarTramo(nodoB, nodoA, tiempoMinutos);
     }
 
+    /// <summary>
+    /// Actualiza el peso (TiempoMinutos) de un tramo existente entre origen y destino.
+    /// Retorna true si el tramo existía y se actualizó; false si no se encontró.
+    /// </summary>
+    public bool ActualizarPesoTramo(string origenId, string destinoId, int nuevoTiempoMinutos, bool dobleSentido = false)
+    {
+        if (string.IsNullOrWhiteSpace(origenId))
+            throw new ArgumentException("Origen no válido.", nameof(origenId));
+        if (string.IsNullOrWhiteSpace(destinoId))
+            throw new ArgumentException("Destino no válido.", nameof(destinoId));
+
+        Tramo.ValidarPesoNoNegativo(nuevoTiempoMinutos);
+
+        origenId = origenId.Trim().ToUpperInvariant();
+        destinoId = destinoId.Trim().ToUpperInvariant();
+
+        bool actualizado = false;
+
+        if (_listaAdyacencia.TryGetValue(origenId, out var tramosOrigen))
+        {
+            foreach (var tramo in tramosOrigen)
+            {
+                if (string.Equals(tramo.DestinoId, destinoId, StringComparison.OrdinalIgnoreCase))
+                {
+                    tramo.TiempoMinutos = nuevoTiempoMinutos;
+                    actualizado = true;
+                }
+            }
+        }
+
+        if (dobleSentido && _listaAdyacencia.TryGetValue(destinoId, out var tramosDestino))
+        {
+            foreach (var tramo in tramosDestino)
+            {
+                if (string.Equals(tramo.DestinoId, origenId, StringComparison.OrdinalIgnoreCase))
+                {
+                    tramo.TiempoMinutos = nuevoTiempoMinutos;
+                    actualizado = true;
+                }
+            }
+        }
+
+        return actualizado;
+    }
+
   
     public List<Tramo> ObtenerVecinos(string idNodo)
     {

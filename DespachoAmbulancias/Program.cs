@@ -1,26 +1,34 @@
 using System;
 using System.Collections.Generic;
-using DespachoAmbulancias.Models;
+using DespachoAmbulancias.Algorithms;
 using DespachoAmbulancias.DataStructures;
+using DespachoAmbulancias.Models;
+using DespachoAmbulancias.Tests;
 
 namespace DespachoAmbulancias;
 
 internal class Program
 {
-   
     // Red vial urbana representada como Grafo Dirigido Ponderado G = (V, E)
     private static GrafoVial _mapaVial = new();
     private static readonly List<Ambulancia> _ambulancias = new();
     private static readonly List<Hospital> _hospitales = new();
 
-    // Cola de prioridad: (1=Rojo, 2=Amarillo, 3=Verde)
+    // Cola de prioridad implementada con Min-Heap manual (1=Rojo, 2=Amarillo, 3=Verde)
     // Ordenada por IComparable<Emergencia> (Triaje asc, luego FechaHora asc).
-    private static readonly List<Emergencia> _colaEmergenciasPendientes = new();
+    private static readonly ColaTriaje _colaEmergenciasPendientes = new();
     private static int _contadorEmergencias = 2;
 
-    static void Main(string[] args)
+    static int Main(string[] args)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+        if (args.Length > 0 && (args[0].Equals("--test", StringComparison.OrdinalIgnoreCase) ||
+                                args[0].Equals("-t", StringComparison.OrdinalIgnoreCase)))
+        {
+            return PruebasBuscadorRutas.Ejecutar();
+        }
+
         InicializarDatosSemilla();
 
         bool continuar = true;
@@ -31,7 +39,7 @@ internal class Program
             MostrarOpcionesMenu();
 
             Console.ForegroundColor = ConsoleColor.White;
-            Console.Write(" ► Seleccione una opción [1 - 5]: ");
+            Console.Write(" ► Seleccione una opción [1 - 7]: ");
             string? entrada = Console.ReadLine();
 
             if (!int.TryParse(entrada, out int opcion))
@@ -62,12 +70,20 @@ internal class Program
                     break;
 
                 case 5:
+                    ActualizarPesoTramoVial();
+                    break;
+
+                case 6:
+                    PruebasBuscadorRutas.Ejecutar();
+                    break;
+
+                case 7:
                     continuar = false;
                     MostrarMensajeDespedida();
                     break;
 
                 default:
-                    MostrarMensajeError("Opción no válida. Por favor elija un número del 1 al 5.");
+                    MostrarMensajeError("Opción no válida. Por favor elija un número del 1 al 7.");
                     break;
             }
 
@@ -77,6 +93,8 @@ internal class Program
             }
 
         } while (continuar);
+
+        return 0;
     }
 
     // MÉTODOS DE RENDERIZADO DEL MENÚ
@@ -103,7 +121,7 @@ internal class Program
 
         // Banner del estado actual
         Console.ForegroundColor = ConsoleColor.DarkGray;
-        Console.WriteLine($" [Emergencias en espera: {_colaEmergenciasPendientes.Count}] | [Ambulancias: {_ambulancias.Count}] | [Hospitales: {_hospitales.Count}] | [Vértices V: {_mapaVial.CantidadNodos}]");
+        Console.WriteLine($" [Emergencias en espera: {_colaEmergenciasPendientes.Cantidad()}] | [Ambulancias: {_ambulancias.Count}] | [Hospitales: {_hospitales.Count}] | [Vértices V: {_mapaVial.CantidadNodos}]");
         Console.WriteLine("─────────────────────────────────────────────────────────────────────────────");
         Console.ResetColor();
     }
@@ -117,11 +135,13 @@ internal class Program
         Console.WriteLine("  [2] Despachar siguiente emergencia (Dijkstra + Grafo Transpuesto)");
         Console.WriteLine("  [3] Consultar estado de ambulancias y hospitales");
         Console.WriteLine("  [4] Visualizar estructura de la red vial (Grafo G y Grafo Transpuesto GT)");
-        Console.WriteLine("  [5] Salir del sistema");
+        Console.WriteLine("  [5] Actualizar tiempo de tramo (Simular tráfico / congestión)");
+        Console.WriteLine("  [6] Ejecutar pruebas automatizadas del sistema");
+        Console.WriteLine("  [7] Salir del sistema");
         Console.WriteLine("─────────────────────────────────────────────────────────────────────────────");
     }
 
-    //Registrar emergencia 911
+    // Registrar emergencia 911
     private static void RegistrarLlamada911()
     {
         MostrarSubencabezado("MÓDULO DE RECEPCIÓN 911 - REGISTRO DE EMERGENCIA");
@@ -159,29 +179,28 @@ internal class Program
         int triajeOpcion = SolicitarEnteroEnRango(" ► Seleccione el nivel de triaje [1 - 3]: ", 1, 3);
         NivelTriaje nivelTriaje = (NivelTriaje)triajeOpcion;
 
-        // creación de Id y registro de entidad
+        // Creación de Id y registro de entidad
         string idEmergencia = $"EMG-{_contadorEmergencias:D3}";
         _contadorEmergencias++;
 
         Emergencia nuevaEmergencia = new(idEmergencia, paciente, nivelTriaje, nodoUbicacionId, DateTime.Now);
 
-        // Se inserta en la lista y se mantiene ordenada según el criterio de IComparable<Emergencia> (Ordena de 1 a 3)
-        _colaEmergenciasPendientes.Add(nuevaEmergencia);
-        _colaEmergenciasPendientes.Sort(); 
+        // Se inserta en el Min-Heap según IComparable<Emergencia> (Triaje asc, luego FechaHora asc)
+        _colaEmergenciasPendientes.Insertar(nuevaEmergencia);
 
         Console.ForegroundColor = ConsoleColor.Green;
-        Console.WriteLine("\n ✔ Emergencia registrada exitosamente en la Cola de Prioridad:");
+        Console.WriteLine("\n ✔ Emergencia registrada exitosamente en la Cola de Prioridad (Min-Heap):");
         Console.ResetColor();
         Console.WriteLine($"   {nuevaEmergencia}");
-        Console.WriteLine($"   Posición en cola: {_colaEmergenciasPendientes.IndexOf(nuevaEmergencia) + 1} de {_colaEmergenciasPendientes.Count}");
+        Console.WriteLine($"   Total en cola: {_colaEmergenciasPendientes.Cantidad()} | Siguiente a atender: {_colaEmergenciasPendientes.VerMinimo().Id}");
     }
 
-    // DESPACHAR SIGUIENTE EMERGENCIA
+    // DESPACHAR SIGUIENTE EMERGENCIA (INTEGRACIÓN REAL CON DIJKSTRA + G^T + PILA)
     private static void DespacharSiguienteEmergencia()
     {
         MostrarSubencabezado("DESPACHO INTELIGENTE - ASIGNACIÓN ÓPTIMA CON DIJKSTRA");
 
-        if (_colaEmergenciasPendientes.Count == 0)
+        if (_colaEmergenciasPendientes.Cantidad() == 0)
         {
             Console.ForegroundColor = ConsoleColor.DarkYellow;
             Console.WriteLine(" ⓘ No hay emergencias pendientes en la cola de prioridad.");
@@ -190,57 +209,90 @@ internal class Program
         }
 
         // 1. Extraer la emergencia de mayor prioridad clínica (Raíz del Min-Heap)
-        Emergencia emergencia = _colaEmergenciasPendientes[0];
-        _colaEmergenciasPendientes.RemoveAt(0);
+        Emergencia emergencia = _colaEmergenciasPendientes.ExtraerMinimo();
 
-        Console.WriteLine($" Procesando emergencia más prioritaria extraída de la cola:");
+        Console.WriteLine(" Procesando emergencia más prioritaria extraída de la cola:");
         Console.ForegroundColor = ConsoleColor.Magenta;
         Console.WriteLine($" ► {emergencia}\n");
         Console.ResetColor();
 
-        //BÚSQUEDA DE AMBULANCIA DISPONIBLE:
-        var ambulancia = _ambulancias.Find(a => a.HayDisponible());
-
-        if (ambulancia == null)
+        // Verificar previamente disponibilidad de flota y camas
+        if (!_ambulancias.Exists(a => a.HayDisponible()))
         {
             Console.ForegroundColor = ConsoleColor.Red;
             Console.WriteLine(" ✖ ALERTA: No hay ambulancias disponibles en este momento.");
-            Console.WriteLine(" ⓘ La emergencia ha sido reingresada a la cola de espera según regla de negocio.");
+            Console.WriteLine(" ⓘ La emergencia ha sido reingresada a la cola de espera.");
             Console.ResetColor();
-
-            _colaEmergenciasPendientes.Insert(0, emergencia); // Reingresa
-            _colaEmergenciasPendientes.Sort();
+            _colaEmergenciasPendientes.Insertar(emergencia);
             return;
         }
 
-        // BUSCAR UN HOSPITAL CON CAMAS DISPONIBLES:
-        var hospital = _hospitales.Find(h => h.TieneCamasDisponibles());
-
-        if (hospital == null)
+        if (!_hospitales.Exists(h => h.TieneCamasDisponibles()))
         {
             Console.ForegroundColor = ConsoleColor.Red;
             Console.WriteLine(" ✖ ALERTA CRÍTICA: No hay camas disponibles en ningún hospital de la red.");
+            Console.WriteLine(" ⓘ La emergencia ha sido reingresada a la cola de espera.");
             Console.ResetColor();
-            _colaEmergenciasPendientes.Insert(0, emergencia);
+            _colaEmergenciasPendientes.Insertar(emergencia);
             return;
         }
 
-        // Simulación de cálculo de ruta y tiempos
+        // 2. Búsqueda de la ambulancia disponible más cercana usando Dijkstra sobre el Grafo Transpuesto G^T
+        GrafoVial grafoTranspuesto = _mapaVial.ObtenerGrafoTranspuesto();
+        ResultadoBusqueda? resAmbulancia = BuscadorRutas.BuscarMasCercano(
+            grafoTranspuesto,
+            emergencia.UbicacionNodoId,
+            nodoId => _ambulancias.Exists(a => a.HayDisponible() &&
+                string.Equals(a.UbicacionActualNodoId, nodoId, StringComparison.OrdinalIgnoreCase)));
+
+        if (resAmbulancia == null)
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine($" ✖ ALERTA: Ninguna ambulancia disponible tiene ruta hacia el nodo '{emergencia.UbicacionNodoId}'.");
+            Console.WriteLine(" ⓘ La emergencia ha sido reingresada a la cola de espera.");
+            Console.ResetColor();
+            _colaEmergenciasPendientes.Insertar(emergencia);
+            return;
+        }
+
+        // 3. Búsqueda del hospital con camas disponibles más cercano usando Dijkstra sobre el Grafo Original G
+        ResultadoBusqueda? resHospital = BuscadorRutas.BuscarMasCercano(
+            _mapaVial,
+            emergencia.UbicacionNodoId,
+            nodoId => _hospitales.Exists(h => h.TieneCamasDisponibles() &&
+                string.Equals(h.UbicacionNodoId, nodoId, StringComparison.OrdinalIgnoreCase)));
+
+        if (resHospital == null)
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine($" ✖ ALERTA CRÍTICA: Ningún hospital con camas disponibles es alcanzable desde '{emergencia.UbicacionNodoId}'.");
+            Console.WriteLine(" ⓘ La emergencia ha sido reingresada a la cola de espera.");
+            Console.ResetColor();
+            _colaEmergenciasPendientes.Insertar(emergencia);
+            return;
+        }
+
+        // 4. Obtener entidades exactas y reconstruir rutas reales
+        Ambulancia ambulancia = _ambulancias.Find(a => a.HayDisponible() &&
+            string.Equals(a.UbicacionActualNodoId, resAmbulancia.NodoEncontrado, StringComparison.OrdinalIgnoreCase))!;
+        Hospital hospital = _hospitales.Find(h => h.TieneCamasDisponibles() &&
+            string.Equals(h.UbicacionNodoId, resHospital.NodoEncontrado, StringComparison.OrdinalIgnoreCase))!;
+
+        List<string> rutaIda = BuscadorRutas.SeguirPrevio(resAmbulancia.Previo, resAmbulancia.NodoEncontrado);
+        List<string> rutaHospital = BuscadorRutas.ReconstruirRuta(resHospital.Previo, resHospital.NodoEncontrado);
+
+        // Actualizar estado de recursos solo cuando ambas rutas están garantizadas
         ambulancia.TomarDisponible();
         hospital.OcuparCama();
-
-        // Creación del objeto de asignación
-        List<string> rutaIda = new() { ambulancia.UbicacionActualNodoId, "X1", emergencia.UbicacionNodoId };
-        List<string> rutaHospital = new() { emergencia.UbicacionNodoId, "X2", hospital.UbicacionNodoId };
 
         Asignacion despacho = new(
             emergencia: emergencia,
             ambulancia: ambulancia,
             rutaIda: rutaIda,
-            tiempoLlegada: 6,      
+            tiempoLlegada: (int)Math.Round(resAmbulancia.TiempoTotal),
             hospital: hospital,
             rutaHospital: rutaHospital,
-            tiempoTraslado: 8     
+            tiempoTraslado: (int)Math.Round(resHospital.TiempoTotal)
         );
 
         despacho.ImprimirResumenDespacho();
@@ -297,9 +349,9 @@ internal class Program
 
         // Sección Emergencias Pendientes
         Console.ForegroundColor = ConsoleColor.Yellow;
-        Console.WriteLine("\n ► COLA DE EMERGENCIAS PENDIENTES (Ordenada por Triaje clínico):");
+        Console.WriteLine("\n ► COLA DE EMERGENCIAS PENDIENTES (Ordenada por Triaje clínico - Min-Heap):");
         Console.ResetColor();
-        if (_colaEmergenciasPendientes.Count == 0)
+        if (_colaEmergenciasPendientes.Cantidad() == 0)
         {
             Console.ForegroundColor = ConsoleColor.DarkGreen;
             Console.WriteLine("   ✔ No hay llamadas en cola. Todas las emergencias han sido atendidas.");
@@ -307,10 +359,17 @@ internal class Program
         }
         else
         {
+            List<Emergencia> extraidas = new();
             int pos = 1;
-            foreach (var emg in _colaEmergenciasPendientes)
+            while (_colaEmergenciasPendientes.Cantidad() > 0)
             {
+                Emergencia emg = _colaEmergenciasPendientes.ExtraerMinimo();
+                extraidas.Add(emg);
                 Console.WriteLine($"   [{pos++}] {emg}");
+            }
+            foreach (var emg in extraidas)
+            {
+                _colaEmergenciasPendientes.Insertar(emg);
             }
         }
     }
@@ -348,7 +407,7 @@ internal class Program
         }
         Console.WriteLine(" └──────────────────────┴──────────────────────┴───────────────────────────────┘");
 
-        // Demostración didáctica del Grafo Transpuesto G^T 
+        // Demostración didáctica del Grafo Transpuesto G^T
         Console.ForegroundColor = ConsoleColor.Magenta;
         Console.WriteLine("\n ► DEMOSTRACIÓN: GRAFO TRANSPUESTO G^T (Sentido de aristas invertido):");
         Console.ResetColor();
@@ -360,8 +419,42 @@ internal class Program
         Console.ResetColor();
     }
 
+    // ACTUALIZAR PESO DE TRAMO (TRÁFICO / CONGESTIÓN)
+    private static void ActualizarPesoTramoVial()
+    {
+        MostrarSubencabezado("ACTUALIZACIÓN DE TRÁFICO VIAL - MODIFICAR PESO DE TRAMO");
+
+        Console.WriteLine(" Tramos actuales disponibles:");
+        foreach (var origenId in _mapaVial.GetNodos().Keys)
+        {
+            foreach (var tramo in _mapaVial.ObtenerVecinos(origenId))
+            {
+                Console.WriteLine($"   • {tramo}");
+            }
+        }
+
+        string origen = SolicitarCadenaNoVacia("\n ► Ingrese ID del nodo origen: ").ToUpperInvariant();
+        string destino = SolicitarCadenaNoVacia(" ► Ingrese ID del nodo destino: ").ToUpperInvariant();
+        int nuevoTiempo = SolicitarEnteroEnRango(" ► Nuevo tiempo estimado en minutos [0 - 120]: ", 0, 120);
+
+        Console.Write(" ► ¿Aplicar en ambos sentidos (ida y vuelta)? (S/N): ");
+        bool dobleSentido = Console.ReadLine()?.Trim().ToUpperInvariant() == "S";
+
+        bool actualizado = _mapaVial.ActualizarPesoTramo(origen, destino, nuevoTiempo, dobleSentido);
+        if (actualizado)
+        {
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine($"\n ✔ Tramo {origen} -> {destino} actualizado a {nuevoTiempo} min.");
+            Console.ResetColor();
+        }
+        else
+        {
+            MostrarMensajeError($"No existe un tramo directo entre '{origen}' y '{destino}'.");
+        }
+    }
+
     // MÉTODOS DE VALIDACIÓN DE ENTRADA Y FORMATO
-    
+
     private static string SolicitarCadenaNoVacia(string prompt)
     {
         while (true)
@@ -434,11 +527,11 @@ internal class Program
         Console.ResetColor();
     }
 
-    // DATOS DE PRUEBA INICIALES 
+    // DATOS DE PRUEBA INICIALES
     // Representa el mapa urbano documentado en la Fase 1.
     private static void InicializarDatosSemilla()
     {
-        // Red vial urbana mediante GrafoVial 
+        // Red vial urbana mediante GrafoVial
         _mapaVial = GrafoVial.CrearMapaEjemplo();
 
         // Flota de ambulancias inicial
@@ -456,7 +549,7 @@ internal class Program
         });
 
         // Emergencia de prueba precargada en la cola
-        _colaEmergenciasPendientes.Add(new Emergencia(
+        _colaEmergenciasPendientes.Insertar(new Emergencia(
             id: "EMG-001",
             paciente: "Juan Carlos Pérez",
             nivelTriaje: NivelTriaje.Rojo,

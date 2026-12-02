@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using DespachoAmbulancias.DataStructures;
+using DespachoAmbulancias.Models;
+
+namespace DespachoAmbulancias.Algorithms;
 
 // ============================================================
 // RESULTADO de BuscarMasCercano
@@ -24,17 +28,7 @@ public class ResultadoBusqueda
 // ============================================================
 // BUSCADOR DE RUTAS
 // Dijkstra con terminación temprana + reconstrucción de rutas.
-// Usa el GrafoVial del equipo (ObtenerVecinos / Tramo.Destino / Tramo.Tiempo).
-//
-// Uso en el despachador:
-//   // 1) Ambulancia más cercana: se busca sobre el grafo TRANSPUESTO
-//   GrafoVial gt = grafo.ObtenerGrafoTranspuesto();
-//   var amb = BuscadorRutas.BuscarMasCercano(gt, idIncidente, n => hayAmbulanciaEn(n));
-//   var rutaAmbulancia = BuscadorRutas.SeguirPrevio(amb.Previo, amb.NodoEncontrado);
-//
-//   // 2) Hospital más cercano: se busca sobre el grafo ORIGINAL
-//   var hosp = BuscadorRutas.BuscarMasCercano(grafo, idIncidente, n => hayHospitalEn(n));
-//   var rutaHospital = BuscadorRutas.ReconstruirRuta(hosp.Previo, hosp.NodoEncontrado);
+// Integrado con GrafoVial y Models (Tramo.DestinoId / Tramo.TiempoMinutos).
 // ============================================================
 public static class BuscadorRutas
 {
@@ -42,28 +36,32 @@ public static class BuscadorRutas
     // ALGORITMO BuscarMasCercano(G, origen, EsObjetivo)
     // Devuelve null si no hay ningún objetivo alcanzable.
     // --------------------------------------------------------
-    public static ResultadoBusqueda BuscarMasCercano(
+    public static ResultadoBusqueda? BuscarMasCercano(
         GrafoVial grafo,
         string origen,
         Func<string, bool> esObjetivo)
     {
         if (grafo == null) throw new ArgumentNullException(nameof(grafo));
         if (esObjetivo == null) throw new ArgumentNullException(nameof(esObjetivo));
-        if (string.IsNullOrEmpty(origen))
+        if (string.IsNullOrWhiteSpace(origen))
             throw new ArgumentException("El nodo origen no puede estar vacío.", nameof(origen));
-        if (!grafo.GetNodos().ContainsKey(origen))
+
+        origen = origen.Trim().ToUpperInvariant();
+        if (!grafo.ContieneNodo(origen))
             throw new ArgumentException($"El nodo origen '{origen}' no existe en el grafo.", nameof(origen));
 
-        var dist = new Dictionary<string, double>();      // idNodo -> tiempo mínimo conocido
-        var previo = new Dictionary<string, string>();    // idNodo -> nodo anterior en la ruta
-        var visitados = new HashSet<string>();            // nodos con distancia ya definitiva
-        var cp = new PriorityQueue<string, double>();     // montículo de mínimos (tiempo)
+        var dist = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var previo = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var visitados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var cp = new PriorityQueue<string, double>();
 
         dist[origen] = 0;
         cp.Enqueue(origen, 0);
 
-        while (cp.TryDequeue(out string u, out double d))
+        while (cp.TryDequeue(out string? u, out double d))
         {
+            if (u == null)
+                continue;
             // Entrada obsoleta (inserción perezosa): ya se procesó con menor tiempo
             if (visitados.Contains(u) || d > dist[u])
                 continue;
@@ -77,16 +75,16 @@ public static class BuscadorRutas
             // Relajar las aristas que salen de u
             foreach (Tramo tramo in grafo.ObtenerVecinos(u))
             {
-                if (tramo.Tiempo < 0)
+                if (tramo.TiempoMinutos < 0)
                     throw new ArgumentException(
-                        $"El tramo {u} -> {tramo.Destino} tiene tiempo negativo ({tramo.Tiempo}). " +
+                        $"El tramo {u} -> {tramo.DestinoId} tiene tiempo negativo ({tramo.TiempoMinutos}). " +
                         "Dijkstra solo funciona con tiempos no negativos.");
 
-                string v = tramo.Destino;
-                double nuevo = d + tramo.Tiempo;
+                string v = tramo.DestinoId;
+                double nuevo = d + tramo.TiempoMinutos;
 
                 if (!visitados.Contains(v) &&
-                    (!dist.ContainsKey(v) || nuevo < dist[v]))
+                    (!dist.TryGetValue(v, out double distActual) || nuevo < distActual))
                 {
                     dist[v] = nuevo;
                     previo[v] = u;
@@ -107,13 +105,13 @@ public static class BuscadorRutas
     public static List<string> SeguirPrevio(Dictionary<string, string> previo, string inicio)
     {
         var ruta = new List<string>();
-        string actual = inicio;
+        string? actual = inicio;
 
         while (actual != null)
         {
             ruta.Add(actual);
             // El origen de la búsqueda no está en previo -> actual queda null
-            actual = previo.TryGetValue(actual, out string anterior) ? anterior : null;
+            actual = previo.TryGetValue(actual, out string? anterior) ? anterior : null;
         }
 
         return ruta;
@@ -128,13 +126,13 @@ public static class BuscadorRutas
     public static List<string> ReconstruirRuta(Dictionary<string, string> previo, string destino)
     {
         var pila = new Stack<string>();
-        string actual = destino;
+        string? actual = destino;
 
         // Se apila de destino hacia origen
         while (actual != null)
         {
             pila.Push(actual);
-            actual = previo.TryGetValue(actual, out string anterior) ? anterior : null;
+            actual = previo.TryGetValue(actual, out string? anterior) ? anterior : null;
         }
 
         // Se desapila: sale de origen hacia destino
