@@ -120,6 +120,34 @@ public class GrafoVial
         return actualizado;
     }
 
+    // Elimina el tramo origen -> destino para simular una calle cerrada o bloqueada
+    public bool EliminarTramo(string origenId, string destinoId, bool dobleSentido = false)
+    {
+        if (string.IsNullOrWhiteSpace(origenId))
+            throw new ArgumentException("Origen no válido.", nameof(origenId));
+        if (string.IsNullOrWhiteSpace(destinoId))
+            throw new ArgumentException("Destino no válido.", nameof(destinoId));
+
+        origenId = origenId.Trim().ToUpperInvariant();
+        destinoId = destinoId.Trim().ToUpperInvariant();
+
+        bool eliminado = false;
+
+        if (_listaAdyacencia.TryGetValue(origenId, out var tramosOrigen))
+        {
+            eliminado = tramosOrigen.RemoveAll(t =>
+                string.Equals(t.DestinoId, destinoId, StringComparison.OrdinalIgnoreCase)) > 0;
+        }
+
+        if (dobleSentido && _listaAdyacencia.TryGetValue(destinoId, out var tramosDestino))
+        {
+            eliminado |= tramosDestino.RemoveAll(t =>
+                string.Equals(t.DestinoId, origenId, StringComparison.OrdinalIgnoreCase)) > 0;
+        }
+
+        return eliminado;
+    }
+
   
     public List<Tramo> ObtenerVecinos(string idNodo)
     {

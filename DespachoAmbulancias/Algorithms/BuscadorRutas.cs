@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using DespachoAmbulancias.DataStructures;
 using DespachoAmbulancias.Models;
 
@@ -15,13 +16,18 @@ public class ResultadoBusqueda
     public string NodoEncontrado { get; }
     public double TiempoTotal { get; }                      // minutos
     public Dictionary<string, string> Previo { get; }       // idNodo -> nodo anterior en la ruta
+    public int NodosExplorados { get; }                     // nodos procesados antes de terminar
+    public double TiempoEjecucionMs { get; }                // duracion de la busqueda en ms
 
     public ResultadoBusqueda(string nodoEncontrado, double tiempoTotal,
-                             Dictionary<string, string> previo)
+                             Dictionary<string, string> previo,
+                             int nodosExplorados = 0, double tiempoEjecucionMs = 0)
     {
         NodoEncontrado = nodoEncontrado;
         TiempoTotal = tiempoTotal;
         Previo = previo;
+        NodosExplorados = nodosExplorados;
+        TiempoEjecucionMs = tiempoEjecucionMs;
     }
 }
 
@@ -50,6 +56,8 @@ public static class BuscadorRutas
         if (!grafo.ContieneNodo(origen))
             throw new ArgumentException($"El nodo origen '{origen}' no existe en el grafo.", nameof(origen));
 
+        var reloj = Stopwatch.StartNew();
+
         var dist = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         var previo = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var visitados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -70,7 +78,10 @@ public static class BuscadorRutas
 
             // Terminación temprana: u es el objetivo más cercano
             if (esObjetivo(u))
-                return new ResultadoBusqueda(u, d, previo);
+            {
+                reloj.Stop();
+                return new ResultadoBusqueda(u, d, previo, visitados.Count, reloj.Elapsed.TotalMilliseconds);
+            }
 
             // Relajar las aristas que salen de u
             foreach (Tramo tramo in grafo.ObtenerVecinos(u))

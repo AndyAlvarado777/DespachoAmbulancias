@@ -13,9 +13,11 @@ public class Hospital
             if (value < 0)
                 throw new ArgumentOutOfRangeException(nameof(value), "El número de camas disponibles no puede ser negativo.");
             _camasDisponibles = value;
+            if(value > CamasTotales) CamasTotales = value;
         }
     }
-
+    
+    public int CamasTotales {get; set;} 
     public string UbicacionNodoId { get; set; } = string.Empty;
     public Hospital() { }
    
@@ -36,6 +38,7 @@ public class Hospital
         Id = id.Trim().ToUpperInvariant();
         Nombre = nombre.Trim();
         _camasDisponibles = camasDisponibles;
+        CamasTotales = camasDisponibles;
         UbicacionNodoId = ubicacionNodoId.Trim().ToUpperInvariant();
     }
 
@@ -51,9 +54,13 @@ public class Hospital
         return false;
     }
 
-    public void LiberarCama()
+    public bool LiberarCama()
     {
+        if(CamasDisponibles >= CamasTotales)
+        return false;
+
         CamasDisponibles++;
+        return true;
     }
 
     public override string ToString()
