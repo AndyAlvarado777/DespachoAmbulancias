@@ -151,25 +151,25 @@ public static class PruebasBuscadorRutas
         Verificar("CP-14 elige el rodeo de 2 min sobre el directo de 10 min", r7 != null && Igual(r7.TiempoTotal, 2));
         Verificar("CP-14 ruta I,X1,H", r7 != null && string.Join(",", BuscadorRutas.ReconstruirRuta(r7.Previo, "H")) == "I,X1,H");
 
-        // CP-15: mapa oficial del equipo (GrafoVial.CrearMapaEjemplo): traslado INC-01 -> HOSP-02 (11 min)
+        // CP-15: mapa oficial del equipo (GrafoVial.CrearMapaEjemplo): traslado SALVADOR -> MQ-ISSS (11 min)
         var mapa = GrafoVial.CrearMapaEjemplo();
-        var hosp = BuscadorRutas.BuscarMasCercano(mapa, "INC-01", n => n == "HOSP-01" || n == "HOSP-02");
-        Verificar("CP-15 hospital más cercano a INC-01 en mapa oficial es HOSP-02 en 11 min",
-                  hosp != null && hosp.NodoEncontrado == "HOSP-02" && Igual(hosp.TiempoTotal, 11),
+        var hosp = BuscadorRutas.BuscarMasCercano(mapa, "SALVADOR", n => n == "ROSALES" || n == "MQ-ISSS");
+        Verificar("CP-15 hospital más cercano a SALVADOR en mapa oficial es MQ-ISSS en 11 min",
+                  hosp != null && hosp.NodoEncontrado == "MQ-ISSS" && Igual(hosp.TiempoTotal, 11),
                   hosp == null ? "(null)" : $"(dio {hosp.NodoEncontrado} en {hosp.TiempoTotal})");
         var rutaHosp = hosp != null ? BuscadorRutas.ReconstruirRuta(hosp.Previo, hosp.NodoEncontrado) : new List<string>();
-        Verificar("CP-15 ruta de traslado INC-01,X3,HOSP-02",
-                  string.Join(",", rutaHosp) == "INC-01,X3,HOSP-02", $"(dio {string.Join(",", rutaHosp)})");
+        Verificar("CP-15 ruta de traslado SALVADOR,ESCALON,MQ-ISSS",
+                  string.Join(",", rutaHosp) == "SALVADOR,ESCALON,MQ-ISSS", $"(dio {string.Join(",", rutaHosp)})");
 
-        // CP-16: grafo TRANSPUESTO en el mapa oficial (BASE-A1 -> INC-01 = 7 min vs BASE-A2 -> INC-01 = 8 min)
+        // CP-16: grafo TRANSPUESTO en el mapa oficial (CRUZ-ROJA -> SALVADOR = 7 min vs COMANDOS -> SALVADOR = 8 min)
         var gt = mapa.ObtenerGrafoTranspuesto();
-        var amb = BuscadorRutas.BuscarMasCercano(gt, "INC-01", n => n == "BASE-A1" || n == "BASE-A2");
-        Verificar("CP-16 ambulancia más cercana a INC-01 vía GT es BASE-A1 en 7 min",
-                  amb != null && amb.NodoEncontrado == "BASE-A1" && Igual(amb.TiempoTotal, 7),
+        var amb = BuscadorRutas.BuscarMasCercano(gt, "SALVADOR", n => n == "CRUZ-ROJA" || n == "COMANDOS");
+        Verificar("CP-16 ambulancia más cercana a SALVADOR vía GT es CRUZ-ROJA en 7 min",
+                  amb != null && amb.NodoEncontrado == "CRUZ-ROJA" && Igual(amb.TiempoTotal, 7),
                   amb == null ? "(null)" : $"(dio {amb.NodoEncontrado} en {amb.TiempoTotal})");
         var rutaAmb = amb != null ? BuscadorRutas.SeguirPrevio(amb.Previo, amb.NodoEncontrado) : new List<string>();
-        Verificar("CP-16 ruta de la ambulancia BASE-A1,X1,INC-01",
-                  string.Join(",", rutaAmb) == "BASE-A1,X1,INC-01", $"(dio {string.Join(",", rutaAmb)})");
+        Verificar("CP-16 ruta de la ambulancia CRUZ-ROJA,ROOSEVELT,SALVADOR",
+                  string.Join(",", rutaAmb) == "CRUZ-ROJA,ROOSEVELT,SALVADOR", $"(dio {string.Join(",", rutaAmb)})");
 
         // CP-17: grafo dirigido de 1 sentido: N1 -> N2 (4) -> N4 (5); desde N4 en GT sí llega a N1, en G no
         var mapaDirigido = Crear(new[] { "N1", "N2", "N4" }, ("N1", "N2", 4, false), ("N2", "N4", 5, false));
@@ -181,10 +181,10 @@ public static class PruebasBuscadorRutas
         // CP-18: ColaTriaje (Min-Heap manual): Rojo > Amarillo > Verde y desempate FIFO
         var cola = new ColaTriaje();
         var baseTime = DateTime.Now;
-        cola.Insertar(new Emergencia("E-VERDE", "Paciente Verde", NivelTriaje.Verde, "INC-01", baseTime));
-        cola.Insertar(new Emergencia("E-AMAR", "Paciente Amarillo", NivelTriaje.Amarillo, "INC-01", baseTime.AddSeconds(1)));
-        cola.Insertar(new Emergencia("E-ROJO-2", "Paciente Rojo 2", NivelTriaje.Rojo, "INC-01", baseTime.AddSeconds(10)));
-        cola.Insertar(new Emergencia("E-ROJO-1", "Paciente Rojo 1", NivelTriaje.Rojo, "INC-01", baseTime.AddSeconds(2)));
+        cola.Insertar(new Emergencia("E-VERDE", "Paciente Verde", NivelTriaje.Verde, "SALVADOR", baseTime));
+        cola.Insertar(new Emergencia("E-AMAR", "Paciente Amarillo", NivelTriaje.Amarillo, "SALVADOR", baseTime.AddSeconds(1)));
+        cola.Insertar(new Emergencia("E-ROJO-2", "Paciente Rojo 2", NivelTriaje.Rojo, "SALVADOR", baseTime.AddSeconds(10)));
+        cola.Insertar(new Emergencia("E-ROJO-1", "Paciente Rojo 1", NivelTriaje.Rojo, "SALVADOR", baseTime.AddSeconds(2)));
 
         Verificar("CP-18 ColaTriaje extrae primero ROJO más antiguo (E-ROJO-1)",
                   cola.ExtraerMinimo().Id == "E-ROJO-1");
@@ -195,25 +195,25 @@ public static class PruebasBuscadorRutas
 
         // CP-19: ActualizarPesoTramo redirige hacia ruta alternativa cuando hay congestión
         var mapaTrafico = GrafoVial.CrearMapaEjemplo();
-        bool actualizado = mapaTrafico.ActualizarPesoTramo("BASE-A1", "X1", 20, dobleSentido: true);
+        bool actualizado = mapaTrafico.ActualizarPesoTramo("CRUZ-ROJA", "ROOSEVELT", 20, dobleSentido: true);
         var ambTrasTrafico = BuscadorRutas.BuscarMasCercano(
             mapaTrafico.ObtenerGrafoTranspuesto(),
-            "INC-01",
-            n => n == "BASE-A1" || n == "BASE-A2");
-        Verificar("CP-19 congestión en BASE-A1<->X1 redirige despacho hacia BASE-A2 (8 min)",
+            "SALVADOR",
+            n => n == "CRUZ-ROJA" || n == "COMANDOS");
+        Verificar("CP-19 congestión en CRUZ-ROJA<->ROOSEVELT redirige despacho hacia COMANDOS (8 min)",
                   actualizado && ambTrasTrafico != null &&
-                  ambTrasTrafico.NodoEncontrado == "BASE-A2" && Igual(ambTrasTrafico.TiempoTotal, 8));
+                  ambTrasTrafico.NodoEncontrado == "COMANDOS" && Igual(ambTrasTrafico.TiempoTotal, 8));
 
         // CP-20: EliminarTramo simula calle cerrada y obliga a buscar ruta alterna
         var mapaCierre = GrafoVial.CrearMapaEjemplo();
-        bool cerrado = mapaCierre.EliminarTramo("X1", "INC-01", dobleSentido: true);
+        bool cerrado = mapaCierre.EliminarTramo("ROOSEVELT", "SALVADOR", dobleSentido: true);
         var gtCierre = mapaCierre.ObtenerGrafoTranspuesto();
-        var ambCierre = BuscadorRutas.BuscarMasCercano(gtCierre, "INC-01", n => n == "BASE-A1" || n == "BASE-A2");
-        Verificar("CP-20 cerrar X1<->INC-01 deja a BASE-A2 como única opción (8 min)",
-                  cerrado && ambCierre != null && ambCierre.NodoEncontrado == "BASE-A2" && Igual(ambCierre.TiempoTotal, 8),
+        var ambCierre = BuscadorRutas.BuscarMasCercano(gtCierre, "SALVADOR", n => n == "CRUZ-ROJA" || n == "COMANDOS");
+        Verificar("CP-20 cerrar ROOSEVELT<->SALVADOR deja a COMANDOS como única opción (8 min)",
+                  cerrado && ambCierre != null && ambCierre.NodoEncontrado == "COMANDOS" && Igual(ambCierre.TiempoTotal, 8),
                   ambCierre == null ? "(null)" : $"(dio {ambCierre.NodoEncontrado} en {ambCierre.TiempoTotal})");
-        Verificar("CP-20 sin esa calle, BASE-A1 ya no puede llegar a INC-01 (null)",
-                  BuscadorRutas.BuscarMasCercano(gtCierre, "INC-01", n => n == "BASE-A1") == null);
+        Verificar("CP-20 sin esa calle, CRUZ-ROJA ya no puede llegar a SALVADOR (null)",
+                  BuscadorRutas.BuscarMasCercano(gtCierre, "SALVADOR", n => n == "CRUZ-ROJA") == null);
 
         // CP-21: EliminarTramo devuelve false si el tramo no existe y respeta sentido unico
         var mapaUnSentido = Crear(new[] { "A", "B" }, ("A", "B", 3, false));
@@ -225,7 +225,7 @@ public static class PruebasBuscadorRutas
 
         // CP-22: metricas de nodos explorados y tiempo en Dijkstra
         var mapaMetricas = GrafoVial.CrearMapaEjemplo();
-        var resMetricas = BuscadorRutas.BuscarMasCercano(mapaMetricas, "INC-01", n => n == "HOSP-01" || n == "HOSP-02");
+        var resMetricas = BuscadorRutas.BuscarMasCercano(mapaMetricas, "SALVADOR", n => n == "ROSALES" || n == "MQ-ISSS");
         Verificar("CP-22 terminación temprana: explora menos nodos que el total del grafo",
                   resMetricas != null && resMetricas.NodosExplorados > 0 &&
                   resMetricas.NodosExplorados < mapaMetricas.CantidadNodos,
@@ -235,17 +235,17 @@ public static class PruebasBuscadorRutas
 
         // CP-23: calles de sentido unico en InicializadorMapa
         var mapaOficial = InicializadorMapa.CrearMapaVial();
-        var idaAmb = BuscadorRutas.BuscarMasCercano(mapaOficial.ObtenerGrafoTranspuesto(), "INC-02", n => n == "BASE-A3");
-        var vueltaBase = BuscadorRutas.BuscarMasCercano(mapaOficial, "INC-02", n => n == "BASE-A3");
-        Verificar("CP-23 BASE-A3 llega a INC-02 en 4 min (X4 -> INC-02 es de sentido único)",
+        var idaAmb = BuscadorRutas.BuscarMasCercano(mapaOficial.ObtenerGrafoTranspuesto(), "PLAZA-GB", n => n == "CRUZ-VERDE");
+        var vueltaBase = BuscadorRutas.BuscarMasCercano(mapaOficial, "PLAZA-GB", n => n == "CRUZ-VERDE");
+        Verificar("CP-23 CRUZ-VERDE llega a PLAZA-GB en 4 min (CONSTITUCION -> PLAZA-GB es de sentido único)",
                   idaAmb != null && Igual(idaAmb.TiempoTotal, 4),
                   idaAmb == null ? "(null)" : $"(dio {idaAmb.TiempoTotal})");
-        Verificar("CP-23 volver de INC-02 a BASE-A3 toma 13 min (INC-02 -> X1 -> X2 -> X4 -> BASE-A3)",
+        Verificar("CP-23 volver de PLAZA-GB a CRUZ-VERDE toma 13 min (PLAZA-GB -> ROOSEVELT -> HEROES -> CONSTITUCION -> CRUZ-VERDE)",
                   vueltaBase != null && Igual(vueltaBase.TiempoTotal, 13),
                   vueltaBase == null ? "(null)" : $"(dio {vueltaBase.TiempoTotal})");
 
         // CP-24: Hospital no pasa de su capacidad total al liberar camas
-        var hospitalPrueba = new Hospital("H-TEST", "Hospital de Prueba", 1, "HOSP-01");
+        var hospitalPrueba = new Hospital("H-TEST", "Hospital de Prueba", 1, "ROSALES");
         bool ocupo = hospitalPrueba.OcuparCama();
         bool sinCamas = !hospitalPrueba.TieneCamasDisponibles();
         bool liberoUna = hospitalPrueba.LiberarCama();

@@ -203,23 +203,23 @@ public class GrafoVial
         GrafoVial grafo = new();
 
         // Vértices clave
-        grafo.AgregarNodo(new NodoVial("BASE-A1", "Base Cruz Roja San Salvador", TipoNodo.BaseAmbulancia));
-        grafo.AgregarNodo(new NodoVial("BASE-A2", "Base Comandos de Salvamento", TipoNodo.BaseAmbulancia));
-        grafo.AgregarNodo(new NodoVial("HOSP-01", "Hospital Nacional Rosales", TipoNodo.Hospital));
-        grafo.AgregarNodo(new NodoVial("HOSP-02", "Hospital Médico Quirúrgico ISSS", TipoNodo.Hospital));
-        grafo.AgregarNodo(new NodoVial("X1", "Alameda Roosevelt y 49 Av. Sur", TipoNodo.Interseccion));
-        grafo.AgregarNodo(new NodoVial("X2", "Bulevar Los Héroes y Calle Gabriela Mistral", TipoNodo.Interseccion));
-        grafo.AgregarNodo(new NodoVial("X3", "Paseo General Escalón y Fuentes Beethoven", TipoNodo.Interseccion));
-        grafo.AgregarNodo(new NodoVial("INC-01", "Monumento al Salvador del Mundo", TipoNodo.PuntoInteres));
+        grafo.AgregarNodo(new NodoVial("CRUZ-ROJA", "Base Cruz Roja San Salvador", TipoNodo.BaseAmbulancia));
+        grafo.AgregarNodo(new NodoVial("COMANDOS", "Base Comandos de Salvamento", TipoNodo.BaseAmbulancia));
+        grafo.AgregarNodo(new NodoVial("ROSALES", "Hospital Nacional Rosales", TipoNodo.Hospital));
+        grafo.AgregarNodo(new NodoVial("MQ-ISSS", "Hospital Médico Quirúrgico ISSS", TipoNodo.Hospital));
+        grafo.AgregarNodo(new NodoVial("ROOSEVELT", "Alameda Roosevelt y 49 Av. Sur", TipoNodo.Interseccion));
+        grafo.AgregarNodo(new NodoVial("HEROES", "Bulevar Los Héroes y Calle Gabriela Mistral", TipoNodo.Interseccion));
+        grafo.AgregarNodo(new NodoVial("ESCALON", "Paseo General Escalón y Fuentes Beethoven", TipoNodo.Interseccion));
+        grafo.AgregarNodo(new NodoVial("SALVADOR", "Monumento al Salvador del Mundo", TipoNodo.PuntoInteres));
 
         // Tramos viales con tiempos en minutos
-        grafo.AgregarTramoDobleSentido("BASE-A1", "X1", 4);
-        grafo.AgregarTramoDobleSentido("BASE-A2", "X3", 2);
-        grafo.AgregarTramoDobleSentido("X1", "INC-01", 3);
-        grafo.AgregarTramoDobleSentido("X1", "X2", 5);
-        grafo.AgregarTramoDobleSentido("X2", "HOSP-01", 4);
-        grafo.AgregarTramoDobleSentido("X3", "INC-01", 6);
-        grafo.AgregarTramoDobleSentido("X3", "HOSP-02", 5);
+        grafo.AgregarTramoDobleSentido("CRUZ-ROJA", "ROOSEVELT", 4);
+        grafo.AgregarTramoDobleSentido("COMANDOS", "ESCALON", 2);
+        grafo.AgregarTramoDobleSentido("ROOSEVELT", "SALVADOR", 3);
+        grafo.AgregarTramoDobleSentido("ROOSEVELT", "HEROES", 5);
+        grafo.AgregarTramoDobleSentido("HEROES", "ROSALES", 4);
+        grafo.AgregarTramoDobleSentido("ESCALON", "SALVADOR", 6);
+        grafo.AgregarTramoDobleSentido("ESCALON", "MQ-ISSS", 5);
 
         return grafo;
     }

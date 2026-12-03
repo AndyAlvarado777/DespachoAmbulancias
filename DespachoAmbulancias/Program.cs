@@ -434,7 +434,7 @@ internal class Program
         var grafoT = _mapaVial.ObtenerGrafoTranspuesto();
         Console.WriteLine($"   Total aristas invertidas en G^T: {grafoT.CantidadTramos}");
         Console.ForegroundColor = ConsoleColor.DarkGray;
-        Console.WriteLine("   Ejemplo de inversión: En G existe BASE-A1 ──> X1, en G^T existe X1 ──> BASE-A1.");
+        Console.WriteLine("   Ejemplo de inversión: En G existe CRUZ-ROJA ──> ROOSEVELT, en G^T existe ROOSEVELT ──> CRUZ-ROJA.");
         Console.ResetColor();
     }
 

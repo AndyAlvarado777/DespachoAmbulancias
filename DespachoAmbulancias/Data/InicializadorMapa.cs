@@ -14,19 +14,19 @@ public static class InicializadorMapa
         GrafoVial grafo = GrafoVial.CrearMapaEjemplo();
 
         // Nodos nuevos para ampliar la red de prueba
-        grafo.AgregarNodo(new NodoVial("X4", "Boulevard Constitución y Calle Arce", TipoNodo.Interseccion));
-        grafo.AgregarNodo(new NodoVial("BASE-A3", "Base Cruz Verde Santa Tecla", TipoNodo.BaseAmbulancia));
-        grafo.AgregarNodo(new NodoVial("HOSP-03", "Hospital de Diagnóstico Escalón", TipoNodo.Hospital));
-        grafo.AgregarNodo(new NodoVial("INC-02", "Plaza Gerardo Barrios", TipoNodo.PuntoInteres));
+        grafo.AgregarNodo(new NodoVial("CONSTITUCION", "Boulevard Constitución y Calle Arce", TipoNodo.Interseccion));
+        grafo.AgregarNodo(new NodoVial("CRUZ-VERDE", "Base Cruz Verde Santa Tecla", TipoNodo.BaseAmbulancia));
+        grafo.AgregarNodo(new NodoVial("DIAGNOSTICO", "Hospital de Diagnóstico Escalón", TipoNodo.Hospital));
+        grafo.AgregarNodo(new NodoVial("PLAZA-GB", "Plaza Gerardo Barrios", TipoNodo.PuntoInteres));
 
         // Calles de doble sentido de la zona nueva
-        grafo.AgregarTramoDobleSentido("BASE-A3", "X4", 2);
-        grafo.AgregarTramoDobleSentido("X4", "HOSP-03", 3);
+        grafo.AgregarTramoDobleSentido("CRUZ-VERDE", "CONSTITUCION", 2);
+        grafo.AgregarTramoDobleSentido("CONSTITUCION", "DIAGNOSTICO", 3);
 
         // Calles de un solo sentido para probar rutas dirigidas y grafo transpuesto
-        grafo.AgregarTramo("X2", "X4", 3);      // X2 -> X4
-        grafo.AgregarTramo("X4", "INC-02", 2);  // X4 -> INC-02
-        grafo.AgregarTramo("INC-02", "X1", 3);  // INC-02 -> X1
+        grafo.AgregarTramo("HEROES", "CONSTITUCION", 3);      // HEROES -> CONSTITUCION
+        grafo.AgregarTramo("CONSTITUCION", "PLAZA-GB", 2);    // CONSTITUCION -> PLAZA-GB
+        grafo.AgregarTramo("PLAZA-GB", "ROOSEVELT", 3);       // PLAZA-GB -> ROOSEVELT
 
         return grafo;
     }
@@ -35,9 +35,9 @@ public static class InicializadorMapa
     {
         return new List<Ambulancia>
         {
-            new Ambulancia("AMB-01", "AB-1020", "BASE-A1", EstadoAmbulancia.Disponible),
-            new Ambulancia("AMB-02", "AB-3045", "BASE-A2", EstadoAmbulancia.Disponible),
-            new Ambulancia("AMB-03", "AB-5078", "BASE-A3", EstadoAmbulancia.Disponible)
+            new Ambulancia("AMB-01", "AB-1020", "CRUZ-ROJA", EstadoAmbulancia.Disponible),
+            new Ambulancia("AMB-02", "AB-3045", "COMANDOS", EstadoAmbulancia.Disponible),
+            new Ambulancia("AMB-03", "AB-5078", "CRUZ-VERDE", EstadoAmbulancia.Disponible)
         };
     }
 
@@ -45,9 +45,9 @@ public static class InicializadorMapa
     {
         return new List<Hospital>
         {
-            new Hospital("HOSP-01", "Hospital Nacional Rosales", camasDisponibles: 4, ubicacionNodoId: "HOSP-01"),
-            new Hospital("HOSP-02", "Hospital MQ ISSS", camasDisponibles: 2, ubicacionNodoId: "HOSP-02"),
-            new Hospital("HOSP-03", "Hospital de Diagnóstico", camasDisponibles: 1, ubicacionNodoId: "HOSP-03")
+            new Hospital("ROSALES", "Hospital Nacional Rosales", camasDisponibles: 4, ubicacionNodoId: "ROSALES"),
+            new Hospital("MQ-ISSS", "Hospital MQ ISSS", camasDisponibles: 2, ubicacionNodoId: "MQ-ISSS"),
+            new Hospital("DIAGNOSTICO", "Hospital de Diagnóstico", camasDisponibles: 1, ubicacionNodoId: "DIAGNOSTICO")
         };
     }
 
@@ -57,7 +57,7 @@ public static class InicializadorMapa
             id: "EMG-001",
             paciente: "Juan Carlos Pérez",
             nivelTriaje: NivelTriaje.Rojo,
-            ubicacionNodoId: "INC-01",
+            ubicacionNodoId: "SALVADOR",
             fechaHora: DateTime.Now.AddMinutes(-5));
     }
 }
