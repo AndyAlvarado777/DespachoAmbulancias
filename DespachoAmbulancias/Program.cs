@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DespachoAmbulancias.Algorithms;
+using DespachoAmbulancias.Data;
 using DespachoAmbulancias.DataStructures;
 using DespachoAmbulancias.Models;
 using DespachoAmbulancias.Tests;
@@ -39,7 +40,7 @@ internal class Program
             MostrarOpcionesMenu();
 
             Console.ForegroundColor = ConsoleColor.White;
-            Console.Write(" ► Seleccione una opción [1 - 7]: ");
+            Console.Write(" ► Seleccione una opción [1 - 9]: ");
             string? entrada = Console.ReadLine();
 
             if (!int.TryParse(entrada, out int opcion))
@@ -74,16 +75,24 @@ internal class Program
                     break;
 
                 case 6:
-                    PruebasBuscadorRutas.Ejecutar();
+                    CerrarTramoVial();
                     break;
 
                 case 7:
+                    DarAltaPaciente();
+                    break;
+
+                case 8:
+                    PruebasBuscadorRutas.Ejecutar();
+                    break;
+
+                case 9:
                     continuar = false;
                     MostrarMensajeDespedida();
                     break;
 
                 default:
-                    MostrarMensajeError("Opción no válida. Por favor elija un número del 1 al 7.");
+                    MostrarMensajeError("Opción no válida. Por favor elija un número del 1 al 9.");
                     break;
             }
 
@@ -136,8 +145,10 @@ internal class Program
         Console.WriteLine("  [3] Consultar estado de ambulancias y hospitales");
         Console.WriteLine("  [4] Visualizar estructura de la red vial (Grafo G y Grafo Transpuesto GT)");
         Console.WriteLine("  [5] Actualizar tiempo de tramo (Simular tráfico / congestión)");
-        Console.WriteLine("  [6] Ejecutar pruebas automatizadas del sistema");
-        Console.WriteLine("  [7] Salir del sistema");
+        Console.WriteLine("  [6] Cerrar una calle (Bloquear tramo vial)");
+        Console.WriteLine("  [7] Dar de alta a un paciente (Liberar cama de hospital)");
+        Console.WriteLine("  [8] Ejecutar pruebas automatizadas del sistema");
+        Console.WriteLine("  [9] Salir del sistema");
         Console.WriteLine("─────────────────────────────────────────────────────────────────────────────");
     }
 
@@ -297,6 +308,14 @@ internal class Program
 
         despacho.ImprimirResumenDespacho();
 
+        // Muestra cuantos nodos reviso Dijkstra y cuanto tardo
+        Console.ForegroundColor = ConsoleColor.DarkCyan;
+        Console.WriteLine(" ► MÉTRICAS DE DIJKSTRA (terminación temprana):");
+        Console.WriteLine($"   Ambulancia (sobre G^T): {resAmbulancia.NodosExplorados} de {grafoTranspuesto.CantidadNodos} nodos explorados en {resAmbulancia.TiempoEjecucionMs:F3} ms");
+        Console.WriteLine($"   Hospital   (sobre G)  : {resHospital.NodosExplorados} de {_mapaVial.CantidadNodos} nodos explorados en {resHospital.TiempoEjecucionMs:F3} ms");
+        Console.ResetColor();
+        Console.WriteLine();
+
         // Preguntar si se desea finalizar el servicio para liberar recursos
         Console.Write(" ¿Desea simular la finalización del servicio y liberar la ambulancia en el hospital? (S/N): ");
         string? resp = Console.ReadLine();
@@ -424,14 +443,7 @@ internal class Program
     {
         MostrarSubencabezado("ACTUALIZACIÓN DE TRÁFICO VIAL - MODIFICAR PESO DE TRAMO");
 
-        Console.WriteLine(" Tramos actuales disponibles:");
-        foreach (var origenId in _mapaVial.GetNodos().Keys)
-        {
-            foreach (var tramo in _mapaVial.ObtenerVecinos(origenId))
-            {
-                Console.WriteLine($"   • {tramo}");
-            }
-        }
+        ListarTramosActuales();
 
         string origen = SolicitarCadenaNoVacia("\n ► Ingrese ID del nodo origen: ").ToUpperInvariant();
         string destino = SolicitarCadenaNoVacia(" ► Ingrese ID del nodo destino: ").ToUpperInvariant();
@@ -450,6 +462,77 @@ internal class Program
         else
         {
             MostrarMensajeError($"No existe un tramo directo entre '{origen}' y '{destino}'.");
+        }
+    }
+
+    // Lista los tramos actuales (se usa al cambiar pesos y al cerrar calles)
+    private static void ListarTramosActuales()
+    {
+        Console.WriteLine(" Tramos actuales disponibles:");
+        foreach (var origenId in _mapaVial.GetNodos().Keys)
+        {
+            foreach (var tramo in _mapaVial.ObtenerVecinos(origenId))
+            {
+                Console.WriteLine($"   • {tramo}");
+            }
+        }
+    }
+
+    // Opcion 6: cerrar una calle temporalmente
+    private static void CerrarTramoVial()
+    {
+        MostrarSubencabezado("CIERRE DE CALLE - BLOQUEAR TRAMO VIAL");
+
+        ListarTramosActuales();
+
+        string origen = SolicitarCadenaNoVacia("\n ► Ingrese ID del nodo origen: ").ToUpperInvariant();
+        string destino = SolicitarCadenaNoVacia(" ► Ingrese ID del nodo destino: ").ToUpperInvariant();
+
+        Console.Write(" ► ¿Cerrar en ambos sentidos (ida y vuelta)? (S/N): ");
+        bool dobleSentido = Console.ReadLine()?.Trim().ToUpperInvariant() == "S";
+
+        bool cerrado = _mapaVial.EliminarTramo(origen, destino, dobleSentido);
+        if (cerrado)
+        {
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine($"\n ✔ Calle {origen} -> {destino} cerrada. Los próximos despachos calcularán rutas sin ese tramo.");
+            Console.ResetColor();
+        }
+        else
+        {
+            MostrarMensajeError($"No existe un tramo directo entre '{origen}' y '{destino}'.");
+        }
+    }
+
+    // Opcion 7: registrar alta medica para recuperar una cama libre
+    private static void DarAltaPaciente()
+    {
+        MostrarSubencabezado("ALTA DE PACIENTE - LIBERAR CAMA HOSPITALARIA");
+
+        Console.WriteLine(" Hospitales de la red:");
+        foreach (var h in _hospitales)
+        {
+            Console.WriteLine($"   • {h}");
+        }
+
+        string idHospital = SolicitarCadenaNoVacia("\n ► Ingrese el ID del hospital: ").ToUpperInvariant();
+        Hospital? hospital = _hospitales.Find(h => h.Id == idHospital);
+
+        if (hospital == null)
+        {
+            MostrarMensajeError($"El hospital '{idHospital}' no existe en la red hospitalaria.");
+            return;
+        }
+
+        if (hospital.LiberarCama())
+        {
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine($"\n ✔ Alta registrada en {hospital.Nombre}. Camas libres ahora: {hospital.CamasDisponibles} de {hospital.CamasTotales}.");
+            Console.ResetColor();
+        }
+        else
+        {
+            MostrarMensajeError($"{hospital.Nombre} no tiene camas ocupadas (ya está en su capacidad total de {hospital.CamasTotales}).");
         }
     }
 
@@ -527,34 +610,12 @@ internal class Program
         Console.ResetColor();
     }
 
-    // DATOS DE PRUEBA INICIALES
-    // Representa el mapa urbano documentado en la Fase 1.
+    // Carga la red vial, flota y hospitales desde InicializadorMapa
     private static void InicializarDatosSemilla()
     {
-        // Red vial urbana mediante GrafoVial
-        _mapaVial = GrafoVial.CrearMapaEjemplo();
-
-        // Flota de ambulancias inicial
-        _ambulancias.AddRange(new[]
-        {
-            new Ambulancia("AMB-01", "AB-1020", "BASE-A1", EstadoAmbulancia.Disponible),
-            new Ambulancia("AMB-02", "AB-3045", "BASE-A2", EstadoAmbulancia.Disponible)
-        });
-
-        // Hospitales de la red asistencial
-        _hospitales.AddRange(new[]
-        {
-            new Hospital("HOSP-01", "Hospital Nacional Rosales", camasDisponibles: 4, ubicacionNodoId: "HOSP-01"),
-            new Hospital("HOSP-02", "Hospital MQ ISSS", camasDisponibles: 2, ubicacionNodoId: "HOSP-02")
-        });
-
-        // Emergencia de prueba precargada en la cola
-        _colaEmergenciasPendientes.Insertar(new Emergencia(
-            id: "EMG-001",
-            paciente: "Juan Carlos Pérez",
-            nivelTriaje: NivelTriaje.Rojo,
-            ubicacionNodoId: "INC-01",
-            fechaHora: DateTime.Now.AddMinutes(-5)
-        ));
+        _mapaVial = InicializadorMapa.CrearMapaVial();
+        _ambulancias.AddRange(InicializadorMapa.CrearFlotaAmbulancias());
+        _hospitales.AddRange(InicializadorMapa.CrearRedHospitalaria());
+        _colaEmergenciasPendientes.Insertar(InicializadorMapa.CrearEmergenciaInicial());
     }
 }

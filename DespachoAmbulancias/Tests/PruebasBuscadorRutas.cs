@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DespachoAmbulancias.Algorithms;
+using DespachoAmbulancias.Data;
 using DespachoAmbulancias.DataStructures;
 using DespachoAmbulancias.Models;
 
@@ -9,7 +10,7 @@ namespace DespachoAmbulancias.Tests;
 // ============================================================
 // CASOS DE PRUEBA DE INTEGRACIÓN Y RUTAS (PED941)
 // Cada prueba indica ENTRADA -> SALIDA ESPERADA.
-// Se ejecuta desde Main (--test o menú [6]).
+// Se ejecuta desde Main (--test o menú [8]).
 // ============================================================
 public static class PruebasBuscadorRutas
 {
@@ -59,7 +60,7 @@ public static class PruebasBuscadorRutas
         _falladas = 0;
 
         Console.WriteLine("═════════════════════════════════════════════════════════════════════════════");
-        Console.WriteLine(" EJECUTANDO SUITE DE PRUEBAS AUTOMATIZADAS (CP-01 a CP-19)");
+        Console.WriteLine(" EJECUTANDO SUITE DE PRUEBAS AUTOMATIZADAS (CP-01 a CP-25)");
         Console.WriteLine("═════════════════════════════════════════════════════════════════════════════\n");
 
         // Red de la traza de ejemplo de la Fase 1 (calles de doble sentido)
@@ -202,6 +203,64 @@ public static class PruebasBuscadorRutas
         Verificar("CP-19 congestión en BASE-A1<->X1 redirige despacho hacia BASE-A2 (8 min)",
                   actualizado && ambTrasTrafico != null &&
                   ambTrasTrafico.NodoEncontrado == "BASE-A2" && Igual(ambTrasTrafico.TiempoTotal, 8));
+
+        // CP-20: EliminarTramo simula calle cerrada y obliga a buscar ruta alterna
+        var mapaCierre = GrafoVial.CrearMapaEjemplo();
+        bool cerrado = mapaCierre.EliminarTramo("X1", "INC-01", dobleSentido: true);
+        var gtCierre = mapaCierre.ObtenerGrafoTranspuesto();
+        var ambCierre = BuscadorRutas.BuscarMasCercano(gtCierre, "INC-01", n => n == "BASE-A1" || n == "BASE-A2");
+        Verificar("CP-20 cerrar X1<->INC-01 deja a BASE-A2 como única opción (8 min)",
+                  cerrado && ambCierre != null && ambCierre.NodoEncontrado == "BASE-A2" && Igual(ambCierre.TiempoTotal, 8),
+                  ambCierre == null ? "(null)" : $"(dio {ambCierre.NodoEncontrado} en {ambCierre.TiempoTotal})");
+        Verificar("CP-20 sin esa calle, BASE-A1 ya no puede llegar a INC-01 (null)",
+                  BuscadorRutas.BuscarMasCercano(gtCierre, "INC-01", n => n == "BASE-A1") == null);
+
+        // CP-21: EliminarTramo devuelve false si el tramo no existe y respeta sentido unico
+        var mapaUnSentido = Crear(new[] { "A", "B" }, ("A", "B", 3, false));
+        Verificar("CP-21 eliminar un tramo inexistente (B->A) devuelve false",
+                  !mapaUnSentido.EliminarTramo("B", "A"));
+        Verificar("CP-21 eliminar A->B devuelve true y B queda inalcanzable",
+                  mapaUnSentido.EliminarTramo("A", "B") &&
+                  BuscadorRutas.BuscarMasCercano(mapaUnSentido, "A", n => n == "B") == null);
+
+        // CP-22: metricas de nodos explorados y tiempo en Dijkstra
+        var mapaMetricas = GrafoVial.CrearMapaEjemplo();
+        var resMetricas = BuscadorRutas.BuscarMasCercano(mapaMetricas, "INC-01", n => n == "HOSP-01" || n == "HOSP-02");
+        Verificar("CP-22 terminación temprana: explora menos nodos que el total del grafo",
+                  resMetricas != null && resMetricas.NodosExplorados > 0 &&
+                  resMetricas.NodosExplorados < mapaMetricas.CantidadNodos,
+                  resMetricas == null ? "(null)" : $"(exploró {resMetricas.NodosExplorados} de {mapaMetricas.CantidadNodos})");
+        Verificar("CP-22 el tiempo de ejecución medido no es negativo",
+                  resMetricas != null && resMetricas.TiempoEjecucionMs >= 0);
+
+        // CP-23: calles de sentido unico en InicializadorMapa
+        var mapaOficial = InicializadorMapa.CrearMapaVial();
+        var idaAmb = BuscadorRutas.BuscarMasCercano(mapaOficial.ObtenerGrafoTranspuesto(), "INC-02", n => n == "BASE-A3");
+        var vueltaBase = BuscadorRutas.BuscarMasCercano(mapaOficial, "INC-02", n => n == "BASE-A3");
+        Verificar("CP-23 BASE-A3 llega a INC-02 en 4 min (X4 -> INC-02 es de sentido único)",
+                  idaAmb != null && Igual(idaAmb.TiempoTotal, 4),
+                  idaAmb == null ? "(null)" : $"(dio {idaAmb.TiempoTotal})");
+        Verificar("CP-23 volver de INC-02 a BASE-A3 toma 13 min (INC-02 -> X1 -> X2 -> X4 -> BASE-A3)",
+                  vueltaBase != null && Igual(vueltaBase.TiempoTotal, 13),
+                  vueltaBase == null ? "(null)" : $"(dio {vueltaBase.TiempoTotal})");
+
+        // CP-24: Hospital no pasa de su capacidad total al liberar camas
+        var hospitalPrueba = new Hospital("H-TEST", "Hospital de Prueba", 1, "HOSP-01");
+        bool ocupo = hospitalPrueba.OcuparCama();
+        bool sinCamas = !hospitalPrueba.TieneCamasDisponibles();
+        bool liberoUna = hospitalPrueba.LiberarCama();
+        bool liberoOtra = hospitalPrueba.LiberarCama();
+        Verificar("CP-24 ocupar la única cama deja al hospital sin camas", ocupo && sinCamas);
+        Verificar("CP-24 liberar devuelve la cama, pero nunca más que la capacidad total",
+                  liberoUna && !liberoOtra && hospitalPrueba.CamasDisponibles == 1);
+
+        // CP-25: los datos iniciales apuntan a nodos validos del grafo
+        var flota = InicializadorMapa.CrearFlotaAmbulancias();
+        var redHospitalaria = InicializadorMapa.CrearRedHospitalaria();
+        bool coherente = flota.Count == 3 && redHospitalaria.Count == 3;
+        foreach (var a in flota) coherente &= mapaOficial.ContieneNodo(a.UbicacionActualNodoId);
+        foreach (var hh in redHospitalaria) coherente &= mapaOficial.ContieneNodo(hh.UbicacionNodoId);
+        Verificar("CP-25 hay 3 ambulancias y 3 hospitales, todos en nodos que existen en el grafo", coherente);
 
         Console.WriteLine();
         Console.WriteLine($"Resultado: {_pasadas} pasadas, {_falladas} falladas.");

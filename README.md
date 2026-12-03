@@ -51,6 +51,8 @@ DespachoAmbulancias/
     │   └── ColaTriaje.cs
     ├── Algorithms/                        # Motor de rutas óptimas
     │   └── BuscadorRutas.cs
+    ├── Data/                              # Carga inicial de red vial y recursos
+    │   └── InicializadorMapa.cs
     └── Tests/                             # Casos de prueba automatizados
         └── PruebasBuscadorRutas.cs
 ```
@@ -71,7 +73,7 @@ dotnet build DespachoAmbulancias.sln
 dotnet run --project DespachoAmbulancias/DespachoAmbulancias.csproj
 ```
 
-### Ejecutar la suite de pruebas automatizadas (`CP-01` a `CP-19`)
+### Ejecutar la suite de pruebas automatizadas (`CP-01` a `CP-25`)
 ```bash
 dotnet run --project DespachoAmbulancias/DespachoAmbulancias.csproj -- --test
 ```
@@ -81,9 +83,11 @@ dotnet run --project DespachoAmbulancias/DespachoAmbulancias.csproj -- --test
 ## Funcionalidades del Menú Principal
 
 1. **Registrar llamada de emergencia al 911:** valida nodo y nivel de triaje e inserta en el Min-Heap (`ColaTriaje`).
-2. **Despachar siguiente emergencia:** extrae la emergencia más grave, calcula ambulancia óptima vía $G^T$, hospital con camas vía $G$, imprime rutas y actualiza flota/camas (con reencolado controlado si no hay recursos o ruta).
+2. **Despachar siguiente emergencia:** extrae la emergencia más grave, calcula ambulancia óptima vía $G^T$, hospital con camas vía $G$, imprime rutas con métricas de exploración y actualiza flota/camas (con reencolado controlado si no hay recursos o ruta).
 3. **Consultar estado de recursos:** muestra tabla de ambulancias, hospitales (camas libres) y cola de espera ordenada sin destruir el heap.
 4. **Visualizar red vial:** muestra vértices, lista de adyacencia de $G$ y verificación del grafo transpuesto $G^T$.
 5. **Actualizar tiempo de tramo:** modifica pesos en minutos para simular tráfico o congestión vial en vivo.
-6. **Ejecutar pruebas automatizadas:** corre las 29 verificaciones (`CP-01` a `CP-19`) directamente desde el menú.
-7. **Salir del sistema.**
+6. **Cerrar una calle:** bloquea temporalmente un tramo vial (uno o ambos sentidos) para probar desvíos o aislamiento.
+7. **Dar de alta a un paciente:** libera una cama en el hospital indicado sin exceder su capacidad total.
+8. **Ejecutar pruebas automatizadas:** corre las 40 verificaciones (`CP-01` a `CP-25`) directamente desde el menú.
+9. **Salir del sistema.**
